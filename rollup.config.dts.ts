@@ -1,4 +1,5 @@
 import fs from 'fs';
+import path from 'path';
 import {dts} from 'rollup-plugin-dts';
 
 import type {Plugin, RollupOptions} from 'rollup';
@@ -26,7 +27,9 @@ function packageName(id: string): string {
 
 function external(id: string): boolean {
     // Relative/absolute imports are part of our own graph and must be bundled.
-    if (id.startsWith('.') || id.startsWith('/')) return false;
+    // `path.isAbsolute` also recognises Windows paths such as `D:\...`, which would
+    // otherwise be mistaken for package names and left out of the bundle.
+    if (id.startsWith('.') || id.startsWith('/') || path.isAbsolute(id)) return false;
     return !inlinedLibraries.includes(packageName(id));
 }
 
@@ -37,7 +40,8 @@ function unwrapGlMatrix(): Plugin {
     return {
         name: 'unwrap-gl-matrix',
         load(id) {
-            if (!id.endsWith('gl-matrix/index.d.ts')) return null;
+            // Module ids use backslashes on Windows
+            if (!id.split(path.sep).join('/').endsWith('gl-matrix/index.d.ts')) return null;
             const code = fs.readFileSync(id, 'utf8');
             return code.replace(/declare module "gl-matrix" \{/, '').replace(/\}\s*$/, '');
         }
